@@ -1,4 +1,4 @@
-# Windows: 이 폴더에서  .\install.ps1  실행
+﻿# Windows: 이 폴더에서  .\install.ps1  실행
 # Python 3.11 또는 3.12를 우선 사용 (3.13+ 는 faster-whisper/torch 설치 파일이 없을 수 있음)
 $py = $null
 foreach ($v in @("3.11", "3.12", "3.10")) {
