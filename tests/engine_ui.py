@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""앱에서 PC 서비스 전사 엔진 고르기 점검 (Playwright + 실제 PC 서비스). 실행: python tests/engine_ui.py
+"""앱에서 PC 서비스 전사 엔진 고르기 점검 (Playwright + 실제 PC 서비스). 실행: python tests/engine_ui.py [두 번째 엔진: qwen3-0.6b(기본) | cohere-2b]
 - 먼저 PC 서비스를 켜 두세요(server: python diarize.py, http://localhost:8765). qwen-asr이 설치돼 있어야 Qwen3 단계가 돈다.
 ① 발언자 구분 창에 전사 엔진 선택이 있고 고른 값이 기억된다 ② Whisper로 분석 → 결과에 엔진 표시
-③ Qwen3-ASR 0.6B로 다시 분석 → "이전 전사 받아 두고 바꾸기"로 이전 결과(.txt)를 내려받고 바뀐다 ④ .mnote에 엔진이 저장된다
+③ 두 번째 엔진(기본 Qwen3-ASR 0.6B, cohere-2b는 install-cohere.ps1 설치 필요)으로 다시 분석 → "이전 전사 받아 두고 바꾸기"로 이전 결과(.txt)를 내려받고 바뀐다 ④ .mnote에 엔진이 저장된다
 녹음은 server_parallel.py의 두 목소리 TTS 1회분(약 50초)을 쓴다.
 """
 import asyncio, json, os, sys, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import smoke
+ENGINE2 = sys.argv[1] if len(sys.argv) > 1 else 'qwen3-0.6b'
+LABEL2 = {'qwen3-0.6b': ('Qwen3', 'Qwen3-ASR 0.6B'), 'qwen3-1.7b': ('Qwen3', 'Qwen3-ASR 1.7B'), 'cohere-2b': ('Cohere', 'Cohere Transcribe 2 (2B)')}[ENGINE2]
 
 def tts_wav():   # 녹음 만들기는 numpy·soundfile이 있는 PC 서비스 가상환경 파이썬에 맡긴다(Playwright는 이 파이썬)
     import subprocess
@@ -53,20 +55,21 @@ async def run():
             if await pg.evaluate("__meetnote.S.segments.length > 0") and not await pg.locator('#progDlg').is_visible(): break
         e1 = await pg.evaluate("__meetnote.S.trEngine")
         expect(e1.startswith('Whisper') and await pg.evaluate("__meetnote.S.segments.length") > 3, f'Whisper 분석 결과·엔진 기록 {e1}')
-        note = await analyze('qwen3-0.6b')
-        expect('시험용 엔진' in note, 'Qwen3 고르면 안내')
-        expect(await pg.evaluate("JSON.parse(localStorage.getItem('meetnote.diar')).asr") == 'qwen3-0.6b', '고른 엔진을 기억')
+        if ENGINE2 not in h.get('engines', []): raise SystemExit(f'PC 서비스에 {ENGINE2} 엔진이 없어요(설치 후 서비스를 다시 켜세요). engines={h.get("engines")}')
+        note = await analyze(ENGINE2)
+        expect('시험용 엔진' in note, f'{LABEL2[0]} 고르면 안내')
+        expect(await pg.evaluate("JSON.parse(localStorage.getItem('meetnote.diar')).asr") == ENGINE2, '고른 엔진을 기억')
         for _ in range(900):
             await pg.wait_for_timeout(500)
             if await pg.locator('#choiceDlg').is_visible(): break
-        expect(await pg.locator('#choiceDlg').is_visible() and 'Whisper' in await pg.text_content('#choiceMsg') and 'Qwen3' in await pg.text_content('#choiceMsg'), '바꾸기 전에 두 엔진 이름과 함께 물음')
+        expect(await pg.locator('#choiceDlg').is_visible() and 'Whisper' in await pg.text_content('#choiceMsg') and LABEL2[0] in await pg.text_content('#choiceMsg'), '바꾸기 전에 두 엔진 이름과 함께 물음')
         async with pg.expect_download() as dl:
             await pg.click('[data-choice="save"]')
         d = await dl.value; path = await d.path(); txt = open(path, encoding='utf-8').read()
         expect(d.suggested_filename.endswith('.txt') and txt.startswith('전사 엔진: Whisper') and '[00:' in txt, f'이전 전사(.txt) 내려받기 {d.suggested_filename}')
         await pg.wait_for_timeout(500)
         e2 = await pg.evaluate("__meetnote.S.trEngine")
-        expect(e2 == 'Qwen3-ASR 0.6B' and await pg.evaluate("__meetnote.S.segments.length") > 3, f'Qwen3 결과로 바뀜 {e2}')
+        expect(e2 == LABEL2[1] and await pg.evaluate("__meetnote.S.segments.length") > 3, f'{LABEL2[0]} 결과로 바뀜 {e2}')
         spk = await pg.evaluate("[...new Set(__meetnote.S.segments.map(g => g.spk))].length")
         expect(spk == 2, f'발언자 2명 {spk}')
         expect(not errs, f'JS 오류 없음 {errs[:1]}')

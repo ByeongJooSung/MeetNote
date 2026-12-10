@@ -10,7 +10,7 @@ import smoke
 
 COOP_NAME = 'CH_P_PM_10705_화학물질정보 공동활용 플랫폼 구축(1단계)_회의록 (3부.경과보고 회의)_20260508'
 PASTE = """([sel, kind, text]) => {   // 실제 Ctrl+V와 같은 paste 이벤트(글 또는 그림 파일)
-  const el = document.querySelector(sel); el.focus();
+  const el = document.querySelector(sel); if (!el.contains(document.activeElement)) el.focus();   // 이미 안에 커서가 있으면 그 자리 그대로
   const dt = new DataTransfer();
   if (kind === 'text') dt.setData('text/plain', text);
   else { const c = document.createElement('canvas'); c.width = 120; c.height = 80; const g = c.getContext('2d'); g.fillStyle = '#c33'; g.fillRect(0, 0, 120, 80);

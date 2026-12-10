@@ -48,6 +48,18 @@ HF_TOKEN=hf_xxx python diarize.py       # Windows PowerShell: $env:HF_TOKEN="hf_
 ```
 CPU에서도 돌지만 느리다(실측 Core Ultra 7: 0.6B가 1분 녹음에 약 40초, Whisper small의 약 5배). NVIDIA GPU + CUDA용 torch면 GPU로 돈다.
 
+## 전사 엔진 선택: Cohere Transcribe 2 (시험)
+[CohereLabs/cohere-transcribe-2.0](https://huggingface.co/CohereLabs/cohere-transcribe-2.0)(2B, Apache 2.0, 한국어 포함 14개 언어, 낱말별 시각).
+qwen-asr이 transformers 4.57에 묶여 있고 이 모델은 transformers main이 필요해서 **따로 만든 `.venv-cohere`**에 설치한다.
+PC 서비스는 그 venv의 파이썬으로 `cohere_asr.py --serve` 워커를 한 번 띄워 두고 60초 구간 wav를 차례로 넘긴다(발언자 구분·구간 나누기는 기존과 같음).
+```powershell
+.\install-cohere.ps1                                  # .venv-cohere 생성 + torch(GPU 있으면 CUDA) + transformers main + 모델 약 4GB
+.\.venv-cohere\Scripts\python cohere_asr.py 녹음.wav ko  # 워커만 따로 시험(16kHz 모노 wav)
+.\.venv\Scripts\python ..\tests\server_engines.py whisper,cohere-2b   # 같은 녹음으로 비교
+```
+설치 뒤 PC 서비스를 다시 켜면 `/health`의 `engines`에 `cohere-2b`가 나오고 앱의 전사 엔진에서 고를 수 있다. 인식 힌트(용어 사전)는 이 모델이 받지 않는다(앱의 전사 뒤 용어 교정은 적용).
+다른 파이썬을 쓰려면 환경변수 `COHERE_PYTHON`에 그 python.exe 경로를 준다.
+
 ## NVIDIA API (AI 회의록 엔진)
 앱의 설정 → AI 엔진 → **NVIDIA API**. NVIDIA API(integrate.api.nvidia.com)는 브라우저 호출(CORS)을 막아 이 서버의 `/nim/*`가 대신 부른다.
 앱의 서버 주소는 `http://localhost:8765/nim`(PC 서비스를 연결해 두면 자동). 키(`nvapi-…`)는 Authorization 헤더로 전달만 하고 저장하지 않는다.

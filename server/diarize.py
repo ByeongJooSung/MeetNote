@@ -12,7 +12,7 @@ MeetNote 발언자 구분 서비스 (로컬 파이썬)
              화자 군집은 마지막에 전체를 한 번에 해서 구간이 달라도 같은 사람은 같은 발언자가 된다(PARALLEL=1이면 예전처럼 한 번에)
 실행: pip install -r requirements.txt && python diarize.py   (http://localhost:8765)
 """
-import os, sys, tempfile, subprocess, shutil, threading, time, uuid, webbrowser
+import os, sys, json, tempfile, subprocess, shutil, threading, time, uuid, webbrowser
 # PyInstaller exe에서 ctranslate2(Whisper)와 torch(resemblyzer)의 OpenMP 런타임 충돌·numba 캐시 문제 방지
 os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
 os.environ.setdefault("OMP_NUM_THREADS", str(max(1, min(8, (os.cpu_count() or 4) // 2))))
@@ -308,12 +308,64 @@ def qwen_segments(text, items, off):
         nxt = items[i + 1] if i + 1 < len(items) else None
         nsp = spans[i + 1] if nxt is not None else None
         between = text[last_ce:nsp[0]] if nsp else ""
-        if nxt is None or re.search(r"[.?!。？！]", between) or float(nxt.start_time) - float(it.end_time) > 1.2 or float(it.end_time) - cur["t0"] > 25:
+        if nxt is None or re.search(r"[.?!。？！]", between) or re.search(r"[.?!。？！]$", str(it.text)) or float(nxt.start_time) - float(it.end_time) > 1.2 or float(it.end_time) - cur["t0"] > 25:
             ce = nsp[0] if nsp else len(text)
             seg = text[cur["cs"]:ce].strip()
             if seg: out.append({"t0": round(off + cur["t0"], 2), "t1": round(off + max(cur["t1"], cur["t0"] + 0.3), 2), "text": seg})
             last_ce = max(last_ce, ce); cur = None
     return out
+
+# ---- Cohere Transcribe 2 (선택 엔진): qwen-asr이 transformers 4.57에 묶여 있어 같은 venv에 둘 수 없으므로
+# install-cohere.ps1로 따로 만든 .venv-cohere의 파이썬으로 cohere_asr.py 워커를 한 번 띄워 두고 구간 wav를 차례로 넘긴다.
+# 낱말 시각 → qwen_segments로 문장. 발언자 구분·구간 나누기는 Whisper·Qwen3와 같고, 용어 사전(프롬프트)은 모델이 받지 않는다(앱의 용어 교정은 그대로)
+COHERE_ENGINES = {"cohere-2b": "CohereLabs/cohere-transcribe-2.0"}
+COHERE_CPU = (0.4, 0.9)   # CPU에서 녹음 1분당 전사 분(진행 안내용). 실측 Core Ultra 7: 50초 녹음 24초
+COHERE_LABEL = {"cohere-2b": "Cohere Transcribe 2 (2B)"}
+_SRV_DIR = os.path.dirname(os.path.abspath(__file__))
+COHERE_PY = os.environ.get("COHERE_PYTHON") or os.path.join(_SRV_DIR, ".venv-cohere", *(("Scripts", "python.exe") if os.name == "nt" else ("bin", "python")))
+COHERE_HINT = "Cohere Transcribe 2가 설치돼 있지 않아요. PC 서비스 폴더(server)에서 '.\\install-cohere.ps1'을 실행한 뒤 서비스를 다시 켜 주세요."
+_cohere = {}
+def cohere_available():
+    return os.path.exists(COHERE_PY) and os.path.exists(os.path.join(_SRV_DIR, "cohere_asr.py"))
+
+class CohereWorker:
+    """cohere_asr.py --serve 자식 프로세스. 한 줄 JSON 요청/응답, 로그·다운로드 진행률은 서버 창으로 그대로 나온다"""
+    def __init__(self, engine):
+        import subprocess
+        env = {**os.environ, "COHERE_MODEL": COHERE_ENGINES[engine], "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}
+        t0 = time.time()
+        self.proc = subprocess.Popen([COHERE_PY, os.path.join(_SRV_DIR, "cohere_asr.py"), "--serve"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                     text=True, encoding="utf-8", env=env, cwd=_SRV_DIR, bufsize=1)
+        self.lock, self.seq = threading.Lock(), 0
+        first = self._read()
+        if not first.get("ready"):
+            self.close(); raise HTTPException(500, f"Cohere Transcribe 2를 시작하지 못했어요: {first.get('error') or '워커가 응답하지 않음'} — 서버 창의 [cohere] 로그를 확인하세요.")
+        self._mn_device = first.get("device", "cpu")
+        print(f"[cohere] {COHERE_ENGINES[engine]} 준비됨 ({self._mn_device}, {time.time() - t0:.0f}s)")
+    def _read(self):
+        while True:
+            line = self.proc.stdout.readline()
+            if not line: return {"error": "워커가 끝났어요"}
+            try: return json.loads(line)
+            except Exception: print("[cohere]", line.rstrip())
+    def alive(self): return self.proc.poll() is None
+    def transcribe(self, wav_path, lang):
+        with self.lock:
+            self.seq += 1
+            self.proc.stdin.write(json.dumps({"id": self.seq, "wav": wav_path, "lang": (lang or "")[:2] or None}, ensure_ascii=False) + "\n"); self.proc.stdin.flush()
+            r = self._read()
+        if r.get("error"): raise RuntimeError("Cohere 전사 실패: " + str(r["error"]))
+        return r
+    def close(self):
+        try: self.proc.kill()
+        except Exception: pass
+
+def load_cohere(engine):
+    w = _cohere.get(engine)
+    if w is None or not w.alive():
+        if not cohere_available(): raise HTTPException(400, COHERE_HINT)
+        _cohere[engine] = w = CohereWorker(engine)
+    return w
 
 def _transcribe(model, audio, kw):
     try:
@@ -322,25 +374,32 @@ def _transcribe(model, audio, kw):
         return model.transcribe(audio, **{k: v for k, v in kw.items() if k not in ("no_repeat_ngram_size", "repetition_penalty", "vad_parameters", "hotwords")})
 
 def run_pipeline(src_path: str, lang: Optional[str], num_speakers: Optional[int], progress=lambda pct, stage, msg="": None, cancelled=lambda: False, vocab: Optional[str] = None, engine: Optional[str] = None):
-    """전체 파이프라인. progress(pct 0~100, stage, message) 콜백으로 진행률 보고. engine: whisper(기본) | qwen3-0.6b | qwen3-1.7b"""
+    """전체 파이프라인. progress(pct 0~100, stage, message) 콜백으로 진행률 보고. engine: whisper(기본) | qwen3-0.6b | qwen3-1.7b | cohere-2b"""
     def check():
         if cancelled(): raise Cancelled()
     t_start = time.time()
     qeng = engine if engine in QWEN_SIZES else None
+    ceng = engine if engine in COHERE_ENGINES else None
+    alt = qeng or ceng   # Whisper가 아닌 엔진: 한 모델로 구간을 차례로(구간마다 진행률)
     if qeng and not qwen_available():
         raise HTTPException(400, "Qwen3-ASR이 설치돼 있지 않아요. PC 서비스 폴더(server)에서 '.venv\\Scripts\\python -m pip install qwen-asr'로 설치한 뒤 서비스를 다시 켜 주세요.")
+    if ceng and not cohere_available():
+        raise HTTPException(400, COHERE_HINT)
     progress(8, "convert", "오디오를 16kHz로 변환하는 중")
     wav_path = to_wav(src_path); check()
     if qeng:
         progress(12, "model", f"Qwen3-ASR({qeng[6:].upper()}) 모델 준비 중" + ("" if qeng in _qwen else " — 처음이면 모델(약 2.5~5GB)을 내려받아요. 서버 창에 진행률이 보여요"))
         model = load_qwen(qeng); check()
+    elif ceng:
+        progress(12, "model", f"{COHERE_LABEL[ceng]} 모델 준비 중" + ("" if ceng in _cohere and _cohere[ceng].alive() else " — 처음이면 모델을 불러오는 데 1~2분 걸려요(받지 않았다면 약 4GB를 내려받아요). 서버 창에 진행률이 보여요"))
+        model = load_cohere(ceng); check()
     elif _whisper is None:
         progress(12, "model", f"음성 인식 모델({WHISPER_MODEL})을 처음 내려받는 중 — 서버 창에 다운로드 진행률이 표시돼요 (약 {MODEL_SIZE.get(WHISPER_MODEL, '수백')}MB)")
         model = load_whisper(); check()
     else:
         progress(14, "model", "음성 인식 모델 준비 중")
         model = load_whisper(); check()
-    eng_label = f"Qwen3-ASR {qeng[6:].upper()}" if qeng else f"Whisper {WHISPER_MODEL}"
+    eng_label = f"Qwen3-ASR {qeng[6:].upper()}" if qeng else COHERE_LABEL[ceng] if ceng else f"Whisper {WHISPER_MODEL}"
     progress(16, "transcribe", "전사 준비 중 (녹음을 구간으로 나누는 중)")
     # 환청(말이 없는데 같은 단어가 반복되는 현상) 억제: VAD로 무음 제거, 앞 문장에 끌려가지 않게, 같은 구절 재생성 금지, 압축률·확률이 나쁜 구간은 버림
     kw = dict(language=(lang or None) if lang != "auto" else None, vad_filter=True, vad_parameters=dict(min_silence_duration_ms=500),
@@ -350,11 +409,11 @@ def run_pipeline(src_path: str, lang: Optional[str], num_speakers: Optional[int]
     vocab = " ".join(str(vocab or "").split())[:400]
     if vocab:
         kw["hotwords"] = vocab; kw["initial_prompt"] = vocab
-        print(f"[transcribe] 용어 사전 {len(vocab)}자")
+        print(f"[transcribe] 용어 사전 {len(vocab)}자" + (" (Cohere는 인식 힌트를 받지 않아 앱의 용어 교정만 적용)" if ceng else ""))
     wav, sr = read_wav(wav_path); check()
     dur = len(wav) / sr
-    chunks = plan_chunks(wav, sr, 1, target=120.0) if qeng else plan_chunks(wav, sr, WORKERS)
-    par = 1 if qeng else min(WORKERS, len(chunks))   # Qwen3는 한 모델을 차례로(구간마다 진행률). 동시 처리는 Whisper만
+    chunks = plan_chunks(wav, sr, 1, target=60.0 if ceng else 120.0) if alt else plan_chunks(wav, sr, WORKERS)   # Cohere는 35초 넘으면 스스로 나누므로 진행률용으로 60초씩
+    par = 1 if alt else min(WORKERS, len(chunks))   # Qwen3·Cohere는 한 모델을 차례로(구간마다 진행률). 동시 처리는 Whisper만
     # 발언자 구분: pyannote는 녹음 전체를 봐야 해서 전사와 동시에 따로 돌리고, resemblyzer는 구간 전사가 끝날 때마다 그 구간의 목소리 특징을 뽑는다
     use_pyannote = DIARIZER != "none" and bool(HF_TOKEN)
     embed_live = DIARIZER != "none" and not use_pyannote and load_encoder() is not None
@@ -365,13 +424,13 @@ def run_pipeline(src_path: str, lang: Optional[str], num_speakers: Optional[int]
     py_thread = threading.Thread(target=_py, daemon=True) if use_pyannote else None
     if py_thread: py_thread.start()
     mm = lambda t: f"{int(t // 60):02d}:{int(t % 60):02d}"
-    gpu = str(getattr(model, "_mn_device", "") if qeng else getattr(getattr(model, "model", None), "device", "")).startswith("cuda")
-    lo, hi = ((0.05, 0.15) if gpu else (0.6, 1.0) if qeng == "qwen3-0.6b" else (1.5, 3.0)) if qeng else ((0.1, 0.2) if gpu else (0.5, 1.0))   # Qwen3 CPU 실측: 0.6B 1분 녹음 약 39초
+    gpu = str(getattr(model, "_mn_device", "") if alt else getattr(getattr(model, "model", None), "device", "")).startswith("cuda")
+    lo, hi = ((0.05, 0.15) if gpu else (0.6, 1.0) if qeng == "qwen3-0.6b" else (1.5, 3.0)) if qeng else ((0.03, 0.1) if gpu else COHERE_CPU) if ceng else ((0.1, 0.2) if gpu else (0.5, 1.0))   # Qwen3 CPU 실측: 0.6B 1분 녹음 약 39초
     speed = 1 + 0.6 * (par - 1)   # 동시 처리로 줄어드는 시간(대략)
     est = f" · {'GPU' if gpu else 'CPU'}에서는 약 {max(1, int(dur / 60 * lo / speed))}~{max(2, int(dur / 60 * hi / speed))}분 예상" if dur else ""
     split = f" · {len(chunks)}구간으로 나눠 {par}개씩 동시 처리" if len(chunks) > 1 else ""
-    if qeng: split = f" · {len(chunks)}구간을 차례로" if len(chunks) > 1 else ""
-    progress(17, "transcribe", f"{eng_label} 전사 시작 (녹음 {mm(dur)}{split}{est}). {'구간이 끝날 때마다' if qeng else '첫 문장이 나오면'} 시간이 올라가요.")
+    if alt: split = f" · {len(chunks)}구간을 차례로" if len(chunks) > 1 else ""
+    progress(17, "transcribe", f"{eng_label} 전사 시작 (녹음 {mm(dur)}{split}{est}). {'구간이 끝날 때마다' if alt else '첫 문장이 나오면'} 시간이 올라가요.")
     print(f"[transcribe] {eng_label} · 녹음 {mm(dur)} 시작{split}{est}")
     qlang = QWEN_LANG.get((lang or "")[:2]) if lang and lang != "auto" else None
 
@@ -394,6 +453,17 @@ def run_pipeline(src_path: str, lang: Optional[str], num_speakers: Optional[int]
             r = model.transcribe(audio=(wav[a:b], sr), language=qlang, context=vocab or "", return_time_stamps=True)[0]
             out = qwen_segments(r.text, list(r.time_stamps or []), off)
             info = type("I", (), {"language": {"Korean": "ko", "English": "en", "Japanese": "ja", "Chinese": "zh"}.get(r.language, r.language)})()
+        elif ceng:   # Cohere Transcribe 2: 구간을 16kHz wav로 넘겨 글 + 낱말별 시각 → 문장(Qwen3와 같은 묶기)
+            import soundfile as sf
+            cp = os.path.join(os.path.dirname(wav_path), f"cohere_{ci}.wav")
+            sf.write(cp, wav[a:b], sr, subtype="PCM_16")
+            try: r = model.transcribe(cp, lang if lang and lang != "auto" else None)
+            finally:
+                try: os.remove(cp)
+                except OSError: pass
+            items = [type("W", (), {"text": w[2], "start_time": w[0], "end_time": w[1]})() for w in r.get("words") or []]
+            out = qwen_segments(r.get("text", ""), items, off)
+            info = type("I", (), {"language": lang if lang and lang != "auto" else None})()
         else:
             segs_iter, info = _transcribe(model, wav[a:b], kw)
             for sg in segs_iter:
@@ -629,7 +699,7 @@ def _preload():
 
 @app.get("/health")
 def health():
-    return {"ok": True, "whisper": WHISPER_MODEL, "ready": _whisper is not None, "cloud": ["clova"], "vocab": True, "llm": LLM_BASE, "nim": True, "extract": True, "cut": True, "parallel": WORKERS, "engines": ["whisper"] + (list(QWEN_SIZES) if qwen_available() else []),
+    return {"ok": True, "whisper": WHISPER_MODEL, "ready": _whisper is not None, "cloud": ["clova"], "vocab": True, "llm": LLM_BASE, "nim": True, "extract": True, "cut": True, "parallel": WORKERS, "engines": ["whisper"] + (list(QWEN_SIZES) if qwen_available() else []) + (list(COHERE_ENGINES) if cohere_available() else []),
             "diarizer": "pyannote" if HF_TOKEN else ("resemblyzer" if _encoder else "none"), "ffmpeg": bool(shutil.which("ffmpeg"))}
 
 # ---- 웹 앱을 같은 주소에서 제공 (exe/도커 배포용) ----

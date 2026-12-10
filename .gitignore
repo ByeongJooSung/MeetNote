@@ -8,6 +8,7 @@ android-capacitor/package-lock.json
 Thumbs.db
 # 로컬 실행 환경 (커밋하지 않음)
 server/.venv/
+server/.venv-cohere/
 server/ffmpeg*/
 server/*.wav
 *.pyc

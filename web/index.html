@@ -203,6 +203,8 @@ body.resizing #editor,body.resizing #docEditor{pointer-events:none}
 .att td input:focus{background:var(--tape-soft)}
 #editor img,.doc-content img{max-width:100%;height:auto;display:inline-block;vertical-align:bottom;border-radius:2px;cursor:pointer}
 #editor img:hover,.doc-content img:hover{outline:2px solid var(--tape-soft)}
+.doc-content td img,#editor td img{max-width:100%;height:auto}
+table.cblock td.sel,table.cblock th.sel{outline:2px solid var(--tape);outline-offset:-2px}
 .att td.x{width:34px;text-align:center}
 .att td.x button{border:0;background:none;color:var(--ink2);cursor:pointer;font-size:16px;padding:4px 8px}
 #attTable td.x{width:60px;white-space:nowrap}
@@ -1271,7 +1273,7 @@ dialog pre{background:var(--sunk);border-radius:8px;padding:12px;overflow-x:auto
   <div id="anaPy" hidden>
     <label class="field">서비스 주소<input id="anaBase" placeholder="http://localhost:8765" inputmode="url"></label>
     <label class="field">발언자 수 (비우면 자동)<input id="anaN" type="number" min="1" max="10" inputmode="numeric"></label>
-    <label class="field">전사 엔진<select id="anaAsr"><option value="whisper">Whisper (기존 · 빠름)</option><option value="qwen3-0.6b">Qwen3-ASR 0.6B (시험 · CPU 가능, Whisper보다 약 5배 느림)</option><option value="qwen3-1.7b">Qwen3-ASR 1.7B (시험 · NVIDIA GPU 권장, CPU는 아주 느림)</option></select></label><p class="hint" id="anaAsrNote"></p>
+    <label class="field">전사 엔진<select id="anaAsr"><option value="whisper">Whisper (기존 · 빠름)</option><option value="qwen3-0.6b">Qwen3-ASR 0.6B (시험 · CPU 가능, Whisper보다 약 5배 느림)</option><option value="qwen3-1.7b">Qwen3-ASR 1.7B (시험 · NVIDIA GPU 권장, CPU는 아주 느림)</option><option value="cohere-2b">Cohere Transcribe 2 (2B · 시험 · 따로 설치, GPU 권장)</option></select></label><p class="hint" id="anaAsrNote"></p>
     <label class="chk"><input type="checkbox" id="anaVocab"> 회의 용어 사전 보내기 <span class="hint">(참석자 이름·참고 자료의 용어를 알려 줘 인식 정확도를 높여요)</span></label>
   </div>
   <div class="conn" id="anaConn" hidden><span class="sdot"></span><span id="anaConnText"></span></div>
@@ -1308,7 +1310,7 @@ dialog pre{background:var(--sunk);border-radius:8px;padding:12px;overflow-x:auto
   <div id="diarPy" hidden>
     <label class="field">서비스 주소<input id="diarBase" placeholder="http://localhost:8765" inputmode="url"></label>
     <label class="field">발언자 수 (비우면 자동)<input id="diarN" type="number" min="1" max="10" inputmode="numeric"></label>
-    <label class="field">전사 엔진<select id="diarAsr"><option value="whisper">Whisper (기존 · 빠름)</option><option value="qwen3-0.6b">Qwen3-ASR 0.6B (시험 · CPU 가능, Whisper보다 약 5배 느림)</option><option value="qwen3-1.7b">Qwen3-ASR 1.7B (시험 · NVIDIA GPU 권장, CPU는 아주 느림)</option></select></label><p class="hint" id="diarAsrNote"></p>
+    <label class="field">전사 엔진<select id="diarAsr"><option value="whisper">Whisper (기존 · 빠름)</option><option value="qwen3-0.6b">Qwen3-ASR 0.6B (시험 · CPU 가능, Whisper보다 약 5배 느림)</option><option value="qwen3-1.7b">Qwen3-ASR 1.7B (시험 · NVIDIA GPU 권장, CPU는 아주 느림)</option><option value="cohere-2b">Cohere Transcribe 2 (2B · 시험 · 따로 설치, GPU 권장)</option></select></label><p class="hint" id="diarAsrNote"></p>
     <label class="chk"><input type="checkbox" id="diarVocab"> 회의 용어 사전 보내기 <span class="hint">(참석자 이름·참고 자료의 용어를 알려 줘 인식 정확도를 높여요)</span></label>
     <p class="hint">저장소의 <code>server/</code> 폴더에서 <code>pip install -r requirements.txt</code> → <code>python diarize.py</code></p>
   </div>
@@ -1572,8 +1574,16 @@ const fmt = s => {
 };
 const API_MODEL = 'claude-sonnet-5';
 /* 버전: 출시 전에는 0.x.y (기능 추가 = x, 수정 = y). 올릴 때 PATCH_NOTES 맨 위에 항목을 추가할 것 */
-const APP_VERSION = '0.39.0';
+const APP_VERSION = '0.41.0';
 const PATCH_NOTES = [
+  { v: '0.41.0', date: '2026-12-10', items: [
+    'PC 서비스 전사 엔진에 Cohere Transcribe 2 (2B)를 추가했어요(시험). 발언자 구분 창 → 전사 엔진에서 고르면 돼요. 한국어를 포함한 14개 언어를 지원하고, 시험 녹음(한국어 두 목소리 약 2분 30초)에서 대본과 100% 일치했어요(Whisper small 97.8%). 처음 한 번 PC 서비스 폴더(server)에서 .\\install-cohere.ps1로 따로 설치해야 해요(모델 약 4GB). 인식 힌트(용어 사전)는 받지 않지만 전사 뒤 용어 교정은 그대로 적용돼요.'
+  ] },
+  { v: '0.40.0', date: '2026-11-04', items: [
+    '표 칸 안에도 그림을 넣을 수 있어요: 칸을 누르고 Ctrl+V, 칸 위로 끌어다 놓기, 툴바 "그림". 칸 너비에 맞춰 보이고 PDF·한글·Word로 내보낼 때도 그 칸 안에 들어가요.',
+    '한글처럼 키보드로 여러 칸 고르기(셀 블록): 칸에서 F5(또는 F2) = 지금 칸, 한 번 더 = 방향키로 넓히기, 세 번 = 표 전체. Shift+방향키로 넓히고 좁히고, 글 끝에서 Shift+방향키를 눌러도 시작돼요. Esc로 끝내요.',
+    '셀 블록에서 칸 크기 조절: Ctrl+방향키 = 열 너비·행 높이(표 크기도 바뀜), Alt+방향키 = 표 너비는 그대로 두고 옆 열과 나눠 조절. Ctrl+C로 고른 칸 복사(엑셀·한글 표에 붙음), Delete로 내용 지우기.'
+  ] },
   { v: '0.39.0', date: '2026-11-03', items: [
     '회의록 화면 맨 위 제목이 "회의록"으로 고정되고, 양식 아래에 "주제" 칸이 생겼어요. 주제가 저장·내보내기 파일 이름이 되고(양식에 파일 이름 규칙이 있으면 그 규칙대로), 저장 창에서 바꾼 이름은 다시 주제 칸에 반영돼요.',
     '참석자 표: 칸을 끌어 여러 칸을 고른 뒤 Ctrl+C·Ctrl+X·Delete, 엑셀·한글 표를 Ctrl+V로 한 번에 붙여 넣기(모자라면 줄이 늘어나요). 왼쪽 ⋮⋮를 끌어 순서를 바꾸고, ＋로 그 줄 아래에 참석자를 넣을 수 있어요.',
@@ -2247,6 +2257,108 @@ function caretAtEdge(block, start) {
   return r.toString().length === 0;
 }
 
+/* ---------- 셀 블록(한글처럼): F5(또는 F2) 한 번 = 지금 칸, 두 번 = 방향키로 넓히기, 세 번 = 표 전체.
+   셀 블록 중 Shift+방향키 = 넓히기·좁히기, Ctrl+방향키 = 고른 칸의 너비·높이 조절(표 크기도 바뀜),
+   Alt+방향키 = 표 너비는 그대로 두고 옆 열과 나눠 조절, Delete = 내용 지우기, Esc·Enter·글자 입력 = 끝내기.
+   글을 쓰다가 칸 끝에서 Shift+방향키를 눌러도 셀 블록이 시작된다 ---------- */
+let cb = null, cbHinted = false;   // { table, a: 기준 칸, b: 끝 칸, ext }
+const ARROW = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] };
+function cbNeighbor(cell, [dr, dc]) {
+  const { g, pos, rows, cols } = grid(cell.closest('table')), p = pos.get(cell); if (!p) return null;
+  const r = dr > 0 ? p.r + p.rs : dr < 0 ? p.r - 1 : p.r, c = dc > 0 ? p.c + p.cs : dc < 0 ? p.c - 1 : p.c;
+  return r >= 0 && r < rows && c >= 0 && c < cols ? g[r][c] : null;
+}
+function cbPaint() {
+  selectRect(cb.a, cb.b); cb.table.classList.add('cblock');
+  const { g, pos } = grid(cb.table), rc = expandRect(g, pos, [cb.a, cb.b]);
+  $('#tbSelInfo').textContent = `셀 블록 ${rc.r1 - rc.r0 + 1}×${rc.c1 - rc.c0 + 1}${cb.ext ? ' · 방향키로 넓히기' : ''}`;
+  cb.b.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+}
+function cbEnd(caret) {
+  if (!cb) return;
+  const { table, b } = cb; cb = null; table.classList.remove('cblock');
+  if (caret && b.isConnected) { clearCellSel(); placeCaretIn(b, true); }
+  updateTableToolbar();
+}
+function cbStart(cell, ext, to) {
+  cb = { table: cell.closest('table'), a: cell, b: to || cell, ext: !!ext };
+  getSelection().removeAllRanges(); (cell.closest('table[contenteditable="true"]') || editor).focus({ preventScroll: true });
+  cbPaint();
+  if (!cbHinted) { cbHinted = true; toast('셀 블록: Shift+방향키 넓히기 · Ctrl+방향키 칸 크기(표 크기도) · Alt+방향키 칸 크기(표 너비 유지) · Delete 내용 지우기 · Esc 끝내기', 6000); }
+}
+/* 키보드로 칸 크기 조절: 가로는 고른 열들의 너비 ±8px, 세로는 고른 행들의 높이 ±6px. keep이면 옆 열에서 빼서 표 너비 유지 */
+function cbResize([dr, dc], keep) {
+  const table = cb.table, wrap = table.closest('.tbl-wrap');
+  const { g, pos, cols } = grid(table), rc = expandRect(g, pos, selCells.length ? selCells : [cb.b]);
+  if (dc) {
+    const { cg, w } = colWidths(table), d = 8 * dc;
+    const other = keep ? (rc.c1 + 1 < cols ? rc.c1 + 1 : rc.c0 - 1) : -1;
+    for (let c = rc.c0; c <= rc.c1; c++) {
+      const nw = Math.max(40, w[c] + d);
+      if (other >= 0) { const give = nw - w[c]; if (w[other] - give < 40) continue; w[other] -= give; }
+      w[c] = nw;
+    }
+    applyWidths(table, cg, w);
+    $('#tbSelInfo').textContent = `열 너비 ${w.slice(rc.c0, rc.c1 + 1).join('·')}px${keep ? ' (표 너비 유지)' : ''}`;
+  } else {
+    const hs = [];
+    for (let r = rc.r0; r <= rc.r1; r++) { const tr = table.rows[r]; if (!tr) continue; const h = Math.max(28, Math.round(tr.zrect().height + 6 * dr));
+      tr.style.height = h + 'px'; hs.push(h); }
+    $('#tbSelInfo').textContent = `행 높이 ${hs.join('·')}px`;
+  }
+  renderResizers(table); syncBlocks({ focus: wrap });
+}
+function caretAtCellEdge(cell, [dr, dc]) {
+  if (dc) return caretAtEdge(cell, dc < 0);
+  const s = getSelection(); let rect = null; try { const rs = s.getRangeAt(0).getClientRects(); rect = rs.length ? zRect(rs[dr > 0 ? rs.length - 1 : 0]) : null; } catch {}
+  const cr = cell.zrect(), lh = parseFloat(getComputedStyle(cell).lineHeight) || 22;
+  return !rect || !(rect.height || rect.width) || (dr > 0 ? rect.bottom > cr.bottom - lh * 0.6 - 8 : rect.top < cr.top + lh * 0.6 + 8);
+}
+bothEditors('keydown', e => {
+  if (activeReplay() || e.isComposing || e.keyCode === 229) return;
+  const k = e.key, mv = ARROW[k];
+  if (k === 'F5' || k === 'F2') {
+    const s = getSelection(), c = cb ? cb.b : (s.rangeCount ? cellOf(s.anchorNode) : null) || (selCells[0] && selCells[0].isConnected ? selCells[0] : null);
+    if (!c || !editor.contains(c)) return;   // 표 밖의 F5는 브라우저 기본(새로 고침) 그대로
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (!cb || cb.table !== c.closest('table')) cbStart(c, false);
+    else if (!cb.ext) { cb.ext = true; cbPaint(); }
+    else { const { g, rows, cols } = grid(cb.table); cb.a = g[0][0]; cb.b = g[rows - 1][cols - 1]; cbPaint(); }
+    return;
+  }
+  if (!cb) {   // 글 쓰는 중 칸 끝에서 Shift+방향키 → 옆 칸까지 셀 블록
+    if (!mv || !e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+    const s = getSelection(); if (!s.rangeCount || !s.isCollapsed) return;
+    const c = cellOf(s.anchorNode); if (!c || !editor.contains(c) || !caretAtCellEdge(c, mv)) return;
+    const nb = cbNeighbor(c, mv); if (!nb) return;
+    e.preventDefault(); e.stopImmediatePropagation(); cbStart(c, true, nb); return;
+  }
+  if (!cb.a.isConnected || !cb.b.isConnected || !editor.contains(cb.table)) { cb = null; return; }
+  if (['Shift', 'Control', 'Alt', 'Meta', 'CapsLock'].includes(k)) return;
+  e.stopImmediatePropagation();
+  if (mv) {
+    e.preventDefault();
+    if (e.ctrlKey || e.metaKey || e.altKey) { cbResize(mv, e.altKey); return; }
+    const nb = cbNeighbor(cb.b, mv); if (!nb) return;
+    if (cb.ext || e.shiftKey) cb.b = nb; else cb.a = cb.b = nb;
+    cbPaint(); return;
+  }
+  if (k === 'Delete' || k === 'Backspace') { e.preventDefault(); selCells.forEach(c => { c.innerHTML = '<br>'; }); syncBlocks({ focus: cb.table.closest('.tbl-wrap') }); return; }
+  if (k === 'Escape' || k === 'Enter') { e.preventDefault(); cbEnd(true); return; }
+  if (e.ctrlKey || e.metaKey) return;   // Ctrl+C·X는 아래 copy·cut, Ctrl+B 등 서식은 고른 칸에 그대로
+  if (k.length === 1) { const keepSel = cb.b; cbEnd(false); clearCellSel(); placeCaretIn(keepSel, true); return; }   // 글자 입력: 끝 칸에 이어 쓰기
+}, true);
+bothEditors('mousedown', () => { if (cb) cbEnd(false); }, true);
+const cbCopy = e => {   // 셀 블록 Ctrl+C·X: 칸 글자를 탭·줄바꿈으로(엑셀·한글 표에 붙음)
+  if (!cb || !selCells.length) return;
+  const { g, pos } = grid(cb.table), rc = expandRect(g, pos, selCells), lines = [];
+  for (let r = rc.r0; r <= rc.r1; r++) { const row = []; for (let c = rc.c0; c <= rc.c1; c++) { const x = g[r][c]; row.push(x && pos.get(x).r === r && pos.get(x).c === c ? blockTextOf(x) : ''); } lines.push(row.join('\t')); }
+  e.clipboardData.setData('text/plain', lines.join('\n')); e.preventDefault();
+  if (e.type === 'cut') { selCells.forEach(c => { c.innerHTML = '<br>'; }); syncBlocks({ focus: cb.table.closest('.tbl-wrap') }); } else toast(`${selCells.length}칸을 복사했어요.`, 2000);
+};
+document.addEventListener('copy', cbCopy); document.addEventListener('cut', cbCopy);
+const blockTextOf = x => { const c = x.cloneNode(true); c.querySelectorAll('.tchip').forEach(y => y.remove()); c.querySelectorAll('br').forEach(y => y.replaceWith(' ')); return c.textContent.replace(/\u200B/g, '').replace(/\s+/g, ' ').trim(); };
+
 /* editor events */
 bothEditors('input', () => {
   if (editor.querySelector('font, [style*="rgb(1, 2,"], [style*="rgb(1, 3,"], [style*="rgb(1,2,"], [style*="rgb(1,3,"]')) {
@@ -2358,10 +2470,11 @@ bothEditors('paste', e => {
   e.preventDefault();
   const cd = e.clipboardData || window.clipboardData;
   const files = [...(cd.files || [])].filter(f => /^image\//.test(f.type));
-  if (files.length) { insertEditorImages(files, editor, currentTopBlock()); return; }   // 캡처·복사한 그림
+  const sel0 = getSelection(), inCell = sel0.rangeCount ? cellOf(sel0.anchorNode) : null;
+  if (files.length) { insertEditorImages(files, editor, currentTopBlock(), inCell && { cell: inCell, range: sel0.getRangeAt(0).cloneRange() }); return; }   // 캡처·복사한 그림(표 칸 안이면 그 칸에)
   const html = cd.getData('text/html') || '';
   if (/<img[^>]+src=["']?data:image\//i.test(html)) {   // 본문·메모에서 그림을 섞어 복사한 것
-    if (cellOf(getSelection().anchorNode)) { toast('표 칸 안에는 그림을 넣을 수 없어요. 표 밖에 붙여 넣어 주세요.'); return; }
+    if (inCell) { document.execCommand('insertHTML', false, inlineForCell(sanitizeHTML(html))); syncBlocks({ focus: inCell.closest('.tbl-wrap') }); return; }   // 칸 안에는 문단을 풀어 줄바꿈으로
     document.execCommand('insertHTML', false, sanitizeHTML(html)); syncBlocks({ structural: true }); return;
   }
   const text = (cd.getData('text/plain') || '').replace(/\r/g, '');
@@ -2566,9 +2679,13 @@ toolbar.addEventListener('click', e => {
   if (b.dataset.cmd) exec(b.dataset.cmd);
   else if (b.dataset.pop) openPop(b.dataset.pop, b);
   else if (b.dataset.tbl) onTableAction(b.dataset.tbl, b);
-  else if (b.dataset.img) { edImgTarget = { ed: editor, top: currentTopBlock() || (savedRange && topBlockOf(savedRange.startContainer)) }; $('#edImgInput').click(); }
+  else if (b.dataset.img) {
+    const r = savedRange && editor.contains(savedRange.startContainer) ? savedRange.cloneRange() : null, c = r && cellOf(r.startContainer);
+    edImgTarget = { ed: editor, top: currentTopBlock() || (r && topBlockOf(r.startContainer)), at: c ? { cell: c, range: r } : null };
+    $('#edImgInput').click();
+  }
 });
-$('#edImgInput').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; if (f.length && edImgTarget) insertEditorImages(f, edImgTarget.ed, edImgTarget.top); });
+$('#edImgInput').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; if (f.length && edImgTarget) insertEditorImages(f, edImgTarget.ed, edImgTarget.top, edImgTarget.at); });
 
 /* ---------- tables ---------- */
 function newCell() { const td = document.createElement('td'); td.innerHTML = '<br>'; return td; }
@@ -2956,10 +3073,44 @@ function insertTable(R, C) {
    붙여 넣기(Ctrl+V)·끌어 놓기·툴바 '그림'으로 넣는다. 긴 변 1600px JPEG로 줄여(loadPhoto) 그림 하나를 한 블록(<p><img></p>)으로 둔다
    — 같은 문단에 두면 글자를 고칠 때마다 편집 기록(hist)에 그림이 통째로 다시 쌓이기 때문. 그림을 누르면 고르고, Ctrl+C로 복사(다른 앱에는 PNG로) */
 let edImgTarget = null;
-async function insertEditorImages(files, ed, top) {
+/* 표 칸 안에 붙일 HTML: 문단·제목·목록은 풀어서 줄바꿈(<br>)으로 잇고 표는 뺀다(칸 안에 블록을 두지 않음) */
+function inlineForCell(html) {
+  const f = templ(html), out = document.createElement('div');
+  f.querySelectorAll('table').forEach(x => x.remove());
+  const blocks = [...f.childNodes];
+  blocks.forEach((n, i) => {
+    if (n.nodeType === 1 && /^(P|H1|H2|H3|DIV|UL|OL|LI)$/.test(n.tagName)) {
+      const lis = /^(UL|OL)$/.test(n.tagName) ? [...n.querySelectorAll('li')] : [n];
+      lis.forEach((li, j) => { li.querySelectorAll('ul,ol').forEach(x => x.remove()); out.append(...li.childNodes); if (j < lis.length - 1) out.appendChild(document.createElement('br')); });
+    } else out.appendChild(n);
+    if (i < blocks.length - 1 && !(out.lastChild && out.lastChild.nodeName === 'BR')) out.appendChild(document.createElement('br'));
+  });
+  return out.innerHTML;
+}
+/* 표 칸 안: 커서 자리에 그림을 글자처럼 넣는다(칸 너비에 맞춰 줄어 보임). 그림 크기는 data-w/h로 남겨 내보낼 때 칸 너비에 맞춘다 */
+async function insertCellImages(list, ed, at) {
+  const cell = at.cell; let range = at.range && cell.contains(at.range.startContainer) ? at.range : null, failed = 0, last = null;
+  for (const f of list) {
+    let ph; try { ph = await loadPhoto(f); } catch { failed++; continue; }
+    if (!cell.isConnected) return;
+    const img = document.createElement('img'); img.src = ph.dataUrl; img.alt = ''; img.dataset.w = ph.w; img.dataset.h = ph.h;
+    if (!cell.textContent.trim() && !cell.querySelector('img')) { cell.innerHTML = ''; cell.appendChild(img); }
+    else if (range) { range.deleteContents(); range.insertNode(img); }
+    else cell.appendChild(img);
+    range = document.createRange(); range.setStartAfter(img); range.collapse(true); last = img;
+  }
+  if (!last) { toast('그림을 읽지 못했어요. JPG·PNG 그림인지 확인해 주세요.'); return; }
+  setActive(ed); (cell.closest('table[contenteditable="true"]') || ed).focus({ preventScroll: true });
+  const s = getSelection(); s.removeAllRanges(); s.addRange(range);
+  trackBlocks(ed === memoEditor ? memoTrack : docTrack, { focus: cell.closest('.tbl-wrap') }); markDirty();
+  if (rzTable) scheduleResizers();
+  if (failed) toast(`${failed}개는 읽을 수 없는 그림이라 넣지 않았어요.`);
+}
+async function insertEditorImages(files, ed, top, at) {
   if (activeReplay()) { toast('따라 쓰기 재생 중에는 편집할 수 없어요.'); return; }
   const list = [...files].filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|gif|webp|bmp)$/i.test(f.name || ''));
   if (!list.length) return;
+  if (at && at.cell && ed.contains(at.cell)) return insertCellImages(list, ed, at);
   if (top && cellOf(top.firstChild || top) || (top && top.classList.contains('tbl-wrap'))) top = top.closest('.tbl-wrap') || top;
   let after = top && top.parentNode === ed ? top : ed.lastElementChild, last = null, failed = 0;
   for (const f of list) {
@@ -6172,8 +6323,15 @@ function hwpxBuilder(title) {
   };
   borderFill({ border: false }); borderFill({ border: true });
   charPr(); paraPr();
-  const runsXml = runs => runs.length ? runs.map(r => `<hp:run charPrIDRef="${charPr(r.f)}"><hp:t>${xesc(r.t)}</hp:t></hp:run>`).join('') : `<hp:run charPrIDRef="0"><hp:t/></hp:run>`;
-  const para = (runs, pp = {}, extra = '') => `<hp:p id="${pid++}" paraPrIDRef="${paraPr(pp)}" styleIDRef="0" pageBreak="${pp.pageBreak ? 1 : 0}" columnBreak="0" merged="0">${extra}${runsXml(runs)}</hp:p>`;
+  const picRun = (im, maxW) => {   // 글 사이 그림(표 칸·목록): 칸·본문 너비에 맞춰 줄인다
+    const d = imgData(im.src); if (!d) return '';
+    const bid = 'image' + (bins.length + 1);
+    bins.push({ id: bid, path: `BinData/${bid}.${d.ext}`, base64: d.base64, mime: d.mime });
+    const [w, h] = imgFit(im.w, im.h, maxW || (box ? HW.textW - 1500 : HW.textW));
+    return `<hp:run charPrIDRef="0">${picXml(bid, w, h, im.w, im.h)}</hp:run>`;
+  };
+  const runsXml = (runs, maxW) => runs.length ? runs.map(r => r.img ? picRun(r.img, maxW) : `<hp:run charPrIDRef="${charPr(r.f)}"><hp:t>${xesc(r.t)}</hp:t></hp:run>`).join('') : `<hp:run charPrIDRef="0"><hp:t/></hp:run>`;
+  const para = (runs, pp = {}, extra = '') => `<hp:p id="${pid++}" paraPrIDRef="${paraPr(pp)}" styleIDRef="0" pageBreak="${pp.pageBreak ? 1 : 0}" columnBreak="0" merged="0">${extra}${runsXml(runs, pp.maxW)}</hp:p>`;
   const body = [], bins = [];
   let picSeq = 1, box = null, boxHead = null;
   const out = x => (box || body).push(x);
@@ -6252,7 +6410,7 @@ function hwpxBuilder(title) {
           const w = cw.slice(cell.c, cell.c + cell.cs).reduce((a, b) => a + b, 0);
           const hgt = rowH.slice(cell.r, cell.r + cell.rs).reduce((a, b) => a + b, 0);
           const bf = borderFill({ border: true, fill: cell.fill, slash: cell.d2 ? 'CENTER' : 'NONE', backSlash: cell.d1 ? 'CENTER' : 'NONE' });
-          const ps = cell.paras.map(runs => para(runs, { line: 130, align: cell.align })).join('') || para([], { align: cell.align });
+          const ps = cell.paras.map(runs => para(runs, { line: 130, align: cell.align, maxW: w - 1020 - 200 })).join('') || para([], { align: cell.align });
           tcs.push(`<hp:tc name="" header="0" hasMargin="0" protect="0" editable="0" dirty="0" borderFillIDRef="${bf}"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="${cell.valign === 'CENTER' ? 'CENTER' : 'TOP'}" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">${ps}</hp:subList><hp:cellAddr colAddr="${cell.c}" rowAddr="${cell.r}"/><hp:cellSpan colSpan="${cell.cs}" rowSpan="${cell.rs}"/><hp:cellSz width="${w}" height="${hgt}"/><hp:cellMargin left="510" right="510" top="141" bottom="141"/></hp:tc>`);
         }
         trs.push(`<hp:tr>${tcs.join('')}</hp:tr>`);
@@ -6302,8 +6460,15 @@ function docxBuilder(title) {
   const tw = v => Math.round(v / 5);            // HWPUNIT → twips
   const hex = c => (c || '#000000').replace('#', '');
   const rPr = f => `<w:rPr><w:rFonts w:ascii="${EXPORT_FONT}" w:hAnsi="${EXPORT_FONT}" w:eastAsia="${EXPORT_FONT}" w:cs="${EXPORT_FONT}"/>${f.bold ? '<w:b/><w:bCs/>' : ''}${f.italic ? '<w:i/><w:iCs/>' : ''}${f.strike ? '<w:strike/>' : ''}${f.color ? `<w:color w:val="${hex(f.color)}"/>` : ''}<w:sz w:val="${Math.round((f.size || 1000) / 50)}"/><w:szCs w:val="${Math.round((f.size || 1000) / 50)}"/>${f.underline ? '<w:u w:val="single"/>' : ''}${f.shade ? `<w:shd w:val="clear" w:color="auto" w:fill="${hex(f.shade)}"/>` : ''}</w:rPr>`;
-  const runsXml = runs => runs.map(r => `<w:r>${rPr(r.f || {})}<w:t xml:space="preserve">${xesc(r.t)}</w:t></w:r>`).join('');
-  const para = (runs, pp = {}) => `<w:p><w:pPr>${pp.pageBreak ? '<w:pageBreakBefore/>' : ''}${pp.align ? `<w:jc w:val="${pp.align === 'CENTER' ? 'center' : pp.align === 'RIGHT' ? 'right' : 'left'}"/>` : ''}<w:spacing w:before="${tw(pp.before || 0)}" w:after="${tw(pp.after || 0)}" w:line="${Math.round(240 * (pp.line || 160) / 100)}" w:lineRule="auto"/>${pp.indent ? `<w:ind w:left="${tw(pp.indent)}"/>` : ''}</w:pPr>${runsXml(runs)}</w:p>`;
+  const picRun = (im, maxW) => {
+    const d = imgData(im.src); if (!d || d.ext === 'webp') return '';
+    const n = media.length + 1, rid = 'rIdImg' + n;
+    media.push({ n, rid, base64: d.base64, ext: d.ext === 'jpg' ? 'jpeg' : d.ext });
+    const [w, h] = imgFit(im.w, im.h, maxW || (box ? HW.textW - 1500 : HW.textW));
+    return drawing(n, rid, w * EMU, h * EMU);
+  };
+  const runsXml = (runs, maxW) => runs.map(r => r.img ? picRun(r.img, maxW) : `<w:r>${rPr(r.f || {})}<w:t xml:space="preserve">${xesc(r.t)}</w:t></w:r>`).join('');
+  const para = (runs, pp = {}) => `<w:p><w:pPr>${pp.pageBreak ? '<w:pageBreakBefore/>' : ''}${pp.align ? `<w:jc w:val="${pp.align === 'CENTER' ? 'center' : pp.align === 'RIGHT' ? 'right' : 'left'}"/>` : ''}<w:spacing w:before="${tw(pp.before || 0)}" w:after="${tw(pp.after || 0)}" w:line="${Math.round(240 * (pp.line || 160) / 100)}" w:lineRule="auto"/>${pp.indent ? `<w:ind w:left="${tw(pp.indent)}"/>` : ''}</w:pPr>${runsXml(runs, pp.maxW)}</w:p>`;
   const body = [], media = [];
   let box = null, boxHead = null;
   const out = x => (box || body).push(x);
@@ -6376,7 +6541,7 @@ function docxBuilder(title) {
           const origin = cell.r === r;
           const borders = `<w:tcBorders><w:top w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:left w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:bottom w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:right w:val="single" w:sz="4" w:space="0" w:color="000000"/>${cell.d1 ? '<w:tl2br w:val="single" w:sz="4" w:space="0" w:color="000000"/>' : ''}${cell.d2 ? '<w:tr2bl w:val="single" w:sz="4" w:space="0" w:color="000000"/>' : ''}</w:tcBorders>`;
           const tcPr = `<w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${cell.cs > 1 ? `<w:gridSpan w:val="${cell.cs}"/>` : ''}${cell.rs > 1 ? (origin ? '<w:vMerge w:val="restart"/>' : '<w:vMerge/>') : ''}${borders}${cell.fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${hex(cell.fill)}"/>` : ''}<w:vAlign w:val="${cell.valign === 'CENTER' ? 'center' : 'top'}"/></w:tcPr>`;
-          const ps = origin ? (cell.paras.map(runs => para(runs, { line: 130, align: cell.align })).join('') || '<w:p/>') : '<w:p/>';
+          const ps = origin ? (cell.paras.map(runs => para(runs, { line: 130, align: cell.align, maxW: w * 5 - 1000 })).join('') || '<w:p/>') : '<w:p/>';
           tcs.push(`<w:tc>${tcPr}${ps}</w:tc>`);
           c += cell.cs;
         }
@@ -6406,8 +6571,9 @@ function docxBuilder(title) {
 function htmlBuilder(title) {
   const px = v => Math.round(v / HW.px * 10) / 10;
   const style = f => { const s = []; if (f.bold) s.push('font-weight:700'); if (f.italic) s.push('font-style:italic'); const td = [f.underline && 'underline', f.strike && 'line-through'].filter(Boolean).join(' '); if (td) s.push('text-decoration:' + td); if (f.color) s.push('color:' + f.color); if (f.shade) s.push('background:' + f.shade); if (f.size) s.push('font-size:' + (f.size / 100) + 'pt'); return s.join(';'); };
-  const runsHtml = runs => runs.length ? runs.map(r => `<span style="${style(r.f || {})}">${xesc(r.t)}</span>`).join('') : '&nbsp;';
-  const para = (runs, pp = {}) => `<p style="${pp.pageBreak ? 'break-before:page;page-break-before:always;' : ''}text-align:${(pp.align || 'left').toLowerCase()};margin:${px(pp.before || 0)}px 0 ${px(pp.after || 0)}px ${px(pp.indent || 0)}px;line-height:${(pp.line || 160) / 100}">${runsHtml(runs)}</p>`;
+  const imgHtml = (im, maxW) => { if (!imgData(im.src)) return ''; const [w, h] = imgFit(im.w, im.h, maxW || HW.textW); return `<img src="${im.src}" alt="" style="width:${px(w)}px;height:${px(h)}px;vertical-align:bottom">`; };
+  const runsHtml = (runs, maxW) => runs.length ? runs.map(r => r.img ? imgHtml(r.img, maxW) : `<span style="${style(r.f || {})}">${xesc(r.t)}</span>`).join('') : '&nbsp;';
+  const para = (runs, pp = {}) => `<p style="${pp.pageBreak ? 'break-before:page;page-break-before:always;' : ''}text-align:${(pp.align || 'left').toLowerCase()};margin:${px(pp.before || 0)}px 0 ${px(pp.after || 0)}px ${px(pp.indent || 0)}px;line-height:${(pp.line || 160) / 100}">${runsHtml(runs, pp.maxW)}</p>`;
   const body = [];
   const BOX_PAD = 8;  // 테두리 상자 안쪽 여백(px)
   let inBox = false;
@@ -6448,7 +6614,8 @@ function htmlBuilder(title) {
       const trs = spec.origin.map((row, r) => `<tr${(rowH[r] || 1500) <= 6000 ? ' class="keep"' : ''}${!rowFixed || rowFixed[r] ? ` style="height:${px(rowH[r] || 1500)}px"` : ''}>${row.map(cell => {
         const diag = cell.d1 ? 'linear-gradient(to bottom right,transparent calc(50% - .5px),#000 calc(50% - .5px),#000 calc(50% + .5px),transparent calc(50% + .5px))' : cell.d2 ? 'linear-gradient(to top right,transparent calc(50% - .5px),#000 calc(50% - .5px),#000 calc(50% + .5px),transparent calc(50% + .5px))' : '';
         const bg = [diag, cell.fill ? `linear-gradient(${cell.fill},${cell.fill})` : ''].filter(Boolean).join(',');
-        return `<td rowspan="${cell.rs}" colspan="${cell.cs}" style="${bg ? 'background:' + bg + ';' : ''}${cell.valign ? 'vertical-align:' + (cell.valign === 'CENTER' ? 'middle' : cell.valign) + ';' : ''}">${cell.paras.map(runs => para(runs, { line: 130, align: cell.align })).join('') || '&nbsp;'}</td>`;
+        const cwPx = cw.slice(cell.c, cell.c + cell.cs).reduce((a, b) => a + b, 0);
+        return `<td rowspan="${cell.rs}" colspan="${cell.cs}" style="${bg ? 'background:' + bg + ';' : ''}${cell.valign ? 'vertical-align:' + (cell.valign === 'CENTER' ? 'middle' : cell.valign) + ';' : ''}">${cell.paras.map(runs => para(runs, { line: 130, align: cell.align, maxW: Math.max(1500, (cwPx - 16) * HW.px) })).join('') || '&nbsp;'}</td>`;
       }).join('')}</tr>`).join('');
       body.push(`<table style="width:${cw.reduce((a, b) => a + b, 0)}px"><colgroup>${cw.map(w => `<col style="width:${w}px">`).join('')}</colgroup>${trs}</table>`);
     },
@@ -6483,6 +6650,7 @@ function inlineRuns(node, base = {}) {
     if (n.classList.contains('ts')) { runs.push({ t: '[' + n.textContent + ']', f: { ...g, color: '#0F7B78' } }); return; }
     if (n.classList.contains('tchip')) { if (HW.chips) runs.push({ t: ' [' + n.textContent + ']', f: { ...g, size: 750, color: '#0F7B78', shade: '#DCEFED' } }); return; }
     if (n.classList.contains('box')) { runs.push({ t: n.classList.contains('on') ? '☑ ' : '☐ ', f: { ...g } }); return; }
+    if (tag === 'IMG') { const src = n.getAttribute('src'); if (imgData(src)) runs.push({ img: { src, w: +n.dataset.w || n.naturalWidth, h: +n.dataset.h || n.naturalHeight } }); return; }   // 표 칸·목록 안 그림 → 글자처럼
     for (const ch of n.childNodes) walk(ch, g);
   };
   walk(node, base);
@@ -7045,10 +7213,11 @@ diar.cloud = Object.assign({ prov: 'clova', url: '', keep: false, vocab: true },
 if (diar.vocab == null) diar.vocab = true;
 if (!['auto', 'fast', 'balanced', 'accurate'].includes(diar.tier)) diar.tier = 'auto';
 if (!['window', 'long'].includes(diar.algo)) diar.algo = 'window';
-/* PC 서비스 전사 엔진: whisper(기존) | qwen3-0.6b | qwen3-1.7b(시험). 발언자 구분은 엔진과 상관없이 같은 방식이라 전사 품질만 비교할 수 있다 */
-const ASR_ENGINES = { whisper: 'Whisper', 'qwen3-0.6b': 'Qwen3-ASR 0.6B', 'qwen3-1.7b': 'Qwen3-ASR 1.7B' };
+/* PC 서비스 전사 엔진: whisper(기존) | qwen3-0.6b | qwen3-1.7b | cohere-2b(시험). 발언자 구분은 엔진과 상관없이 같은 방식이라 전사 품질만 비교할 수 있다.
+   Cohere Transcribe 2는 transformers 버전이 qwen-asr과 맞지 않아 PC 서비스가 따로 설치한 venv(install-cohere.ps1)의 워커로 돌린다 */
+const ASR_ENGINES = { whisper: 'Whisper', 'qwen3-0.6b': 'Qwen3-ASR 0.6B', 'qwen3-1.7b': 'Qwen3-ASR 1.7B', 'cohere-2b': 'Cohere Transcribe 2 (2B)' };
 if (!ASR_ENGINES[diar.asr]) diar.asr = 'whisper';
-const asrNote = () => diar.asr === 'whisper' ? '' : `시험용 엔진이에요. PC 서비스에 qwen-asr이 설치돼 있어야 해요(server 폴더에서 .venv\\Scripts\\python -m pip install qwen-asr). 처음 한 번 모델(${diar.asr === 'qwen3-1.7b' ? '약 5GB' : '약 2.5GB'})을 내려받아요. 발언자 구분·용어 사전은 Whisper와 같아서 전사 품질만 비교할 수 있어요. 전사를 바꿀 때 "이전 전사 받아 두고 바꾸기"로 두 결과를 나란히 비교해 보세요.`;   // 발언자 구간 찾기: window(10초 창, 기본) / long(예전 10분 창). 화면에는 없고 평가 도구가 비교할 때 바꾼다
+const asrNote = () => diar.asr === 'whisper' ? '' : diar.asr === 'cohere-2b' ? '시험용 엔진이에요. PC 서비스 폴더(server)에서 .\\install-cohere.ps1을 한 번 실행해 따로 설치해야 해요(Qwen3와 함께 쓸 수 있게 별도 환경, 모델 약 4GB). 한국어를 포함한 14개 언어, 낱말별 시각을 지원해요. 인식 힌트(용어 사전)는 받지 않지만 전사 뒤 용어 교정은 그대로 적용돼요. NVIDIA GPU를 권장하고 CPU에서는 느려요. 전사를 바꿀 때 "이전 전사 받아 두고 바꾸기"로 다른 엔진과 비교해 보세요.' : `시험용 엔진이에요. PC 서비스에 qwen-asr이 설치돼 있어야 해요(server 폴더에서 .venv\\Scripts\\python -m pip install qwen-asr). 처음 한 번 모델(${diar.asr === 'qwen3-1.7b' ? '약 5GB' : '약 2.5GB'})을 내려받아요. 발언자 구분·용어 사전은 Whisper와 같아서 전사 품질만 비교할 수 있어요. 전사를 바꿀 때 "이전 전사 받아 두고 바꾸기"로 두 결과를 나란히 비교해 보세요.`;   // 발언자 구간 찾기: window(10초 창, 기본) / long(예전 10분 창). 화면에는 없고 평가 도구가 비교할 때 바꾼다
 const saveDiar = () => { try { localStorage.setItem(DIAR_KEY, JSON.stringify(diar)); } catch {} prefsTouch(); };
 const cleanBase = v => String(v || '').trim().replace(/\/+$/, '');
 for (const pre of ['diar', 'ana']) {
@@ -8283,7 +8452,7 @@ window.addEventListener('drop', e => {
   const files = [...(e.dataTransfer?.files || [])];
   const imgs = files.filter(x => /^image\//.test(x.type));
   const edDrop = e.target.closest && e.target.closest('#docEditor, #editor');
-  if (imgs.length && edDrop) { insertEditorImages(imgs, edDrop, withEditor(edDrop, () => topBlockOf(e.target))); return; }   // 본문·메모 위에 놓으면 그 자리에 그림
+  if (imgs.length && edDrop) { const c = withEditor(edDrop, () => cellOf(e.target)); insertEditorImages(imgs, edDrop, withEditor(edDrop, () => topBlockOf(e.target)), c ? { cell: c } : null); return; }   // 본문·메모 위에 놓으면 그 자리에 그림
   if (imgs.length) { addPhotos(imgs); return; }
   const f = files[0];
   const docs = files.filter(x => /\.(pdf|docx|pptx|xlsx|hwpx|hwp|doc|ppt|xls)$/i.test(x.name || ''));
@@ -10364,7 +10533,7 @@ else if ($('#gate').hidden) setTimeout(openDashboard, 400);   // 게스트·로�
     host.title = text;
   }
 })();
-if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__meetnote = { get partAudio() { return partAudio; }, set partAudio(v) { partAudio = v; }, applyVocab, suggestVocab, meetingVocab, get vocabText() { return vocabText; }, parseGemini, geminiResult, docBodyText, mergeSegments, pushSegment, cleanSegText, cleanSegments, get S() { return S; }, audio, tick, seek, memoTrack, docTrack, trackBlocks, buildPrompt, startClock, stopRec, runAutoDraft, mdToHtml, mdToDocNodes, appendToDoc, insertDraft, splitDraft, parseTodos, draftOpt, meetingVocab, diarState: () => diar, CLOUD_RUN, CLOUD_PROV, diarizeBrowser, browserSpeakersFor, lastWords: () => diarLastWords, diarizeCloud, setCloudKey, wavBytes, playSegment, startSegEdit, endSegEdit, renderTranscript, projects: () => projects, projBlock, projRule, addProjRefs, mergeInto, saveProjects, refsBlock, refsRule, addRefs, docxXmlText, attendeesForExport, attendeesByOrg, titleRank, parseAttendeeJson, mergeAttendees, authorLines, HW, parseTranscriptText, importTranscriptFile, renderCloudList, dashOpen, dashClose, setReadOnly, askChoice, set driveTok(v) { driveTok = v; }, set cloudRows(v) { cloudRows = v; cloudUi.ym = null; }, buildHwpx, buildDocx, buildExportInto, htmlBuilder, defaultFileName, dlBase, setTemplate, topicFileName, syncTopicFromName, insertEditorImages, renderAttendees };
+if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__meetnote = { get partAudio() { return partAudio; }, set partAudio(v) { partAudio = v; }, applyVocab, suggestVocab, meetingVocab, get vocabText() { return vocabText; }, parseGemini, geminiResult, docBodyText, mergeSegments, pushSegment, cleanSegText, cleanSegments, get S() { return S; }, audio, tick, seek, memoTrack, docTrack, trackBlocks, buildPrompt, startClock, stopRec, runAutoDraft, mdToHtml, mdToDocNodes, appendToDoc, insertDraft, splitDraft, parseTodos, draftOpt, meetingVocab, diarState: () => diar, CLOUD_RUN, CLOUD_PROV, diarizeBrowser, browserSpeakersFor, lastWords: () => diarLastWords, diarizeCloud, setCloudKey, wavBytes, playSegment, startSegEdit, endSegEdit, renderTranscript, projects: () => projects, projBlock, projRule, addProjRefs, mergeInto, saveProjects, refsBlock, refsRule, addRefs, docxXmlText, attendeesForExport, attendeesByOrg, titleRank, parseAttendeeJson, mergeAttendees, authorLines, HW, parseTranscriptText, importTranscriptFile, renderCloudList, dashOpen, dashClose, setReadOnly, askChoice, set driveTok(v) { driveTok = v; }, set cloudRows(v) { cloudRows = v; cloudUi.ym = null; }, buildHwpx, buildDocx, buildExportInto, htmlBuilder, defaultFileName, dlBase, setTemplate, topicFileName, syncTopicFromName, insertEditorImages, renderAttendees, insertTable, get selCells() { return selCells; } };
 applyAuthorDefault(false);
 renderAll();
 selectTab(curTab);

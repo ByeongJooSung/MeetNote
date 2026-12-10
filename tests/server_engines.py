@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """PC 서비스 전사 엔진 비교 (Whisper ↔ Qwen3-ASR). 실행: server\\.venv\\Scripts\\python tests/server_engines.py [녹음 파일] [엔진들]
 - 녹음 파일을 주지 않으면 server_parallel.py의 두 목소리 TTS 녹음(3회 반복, 약 2분 30초)을 만들어 쓴다.
-- 엔진: whisper,qwen3-0.6b (기본) · qwen3-1.7b도 가능. 같은 녹음을 엔진마다 run_pipeline으로 돌려 걸린 시간·문장 수·발언자 수와
+- 엔진: whisper,qwen3-0.6b (기본) · qwen3-1.7b, cohere-2b(install-cohere.ps1로 따로 설치)도 가능. 같은 녹음을 엔진마다 run_pipeline으로 돌려 걸린 시간·문장 수·발언자 수와
   앞부분 전사를 나란히 보여 주고, 결과 전체를 tests 폴더 밖 임시 폴더에 엔진별 .txt로 남긴다(직접 비교용).
 - TTS 녹음이면 대본과 비교한 글자 일치율(%)도 낸다.
 """
